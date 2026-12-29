@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Bridge Buccaneer</title>
+    <style>
+        body {
+            margin: 0; padding: 0; background-color: #1a2634;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; overflow: hidden; font-family: 'Arial', sans-serif;
+            touch-action: none;
+        }
+        canvas { box-shadow: 0 10px 30px rgba(0,0,0,0.5); max-width: 100%; max-height: 100%; }
+        #ui {
+            position: absolute; top: 15px; left: 50%; transform: translateX(-50%);
+            color: white; font-size: 42px; font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.6); pointer-events: none; user-select: none; z-index: 10;
+        }
+        #blockInfo {
+            position: absolute; top: 70px; left: 50%; transform: translateX(-50%);
+            color: white; font-size: 18px; font-weight: bold; text-align: center;
+            padding: 6px 18px; border-radius: 20px; pointer-events: none; user-select: none; z-index: 10;
+            background: rgba(0,0,0,0.4); border: 2px solid white; transition: all 0.4s;
+        }
+        #coinInfo {
+            position: absolute; top: 15px; left: 15px; color: #FFD700; font-size: 24px;
+            font-weight: bold; text-shadow: 2px 2px 3px rgba(0,0,0,0.6); pointer-events: none; z-index: 10;
+        }
+        #livesInfo {
+            position: absolute; top: 48px; left: 15px; color: #FF6B81; font-size: 20px;
+            font-weight: bold; text-shadow: 2px 2px 3px rgba(0,0,0,0.6); pointer-events: none; z-index: 10;
+        }
+        #cycleInfo {
+            position: absolute; top: 15px; right: 15px; color: white; font-size: 16px;
+            text-align: right; text-shadow: 2px 2px 3px rgba(0,0,0,0.6); pointer-events: none; z-index: 10;
+        }
+        #blockBanner {
+            position: absolute; top: 35%; left: 50%; transform: translate(-50%, -50%) scale(0);
+            color: white; font-size: 36px; font-weight: bold; text-align: center;
+            padding: 15px 40px; border-radius: 12px; pointer-events: none; z-index: 20;
+            opacity: 0; transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+        #blockBanner.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        #message {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: white; font-size: 24px; text-align: center; background: rgba(0,0,0,0.7);
+            padding: 20px 40px; border-radius: 10px; display: none; pointer-events: none; z-index: 10;
+        }
+
+        /* ===== SPLASH (ЛОГОТИП) ===== */
+        #splash {
+            position: absolute; inset: 0; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; cursor: pointer; z-index: 50;
+            background: radial-gradient(ellipse at center, #2c4a6e 0%, #16283c 70%, #0b141f 100%);
+        }
+        #splash svg { width: 220px; height: 176px; filter: drop-shadow(0 8px 20px rgba(0,0,0,0.6)); animation: floatLogo 3s ease-in-out infinite; }
+        @keyframes floatLogo { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-12px) rotate(1deg); } }
+        #splashTitle { color: #C8963E; font-size: 44px; font-weight: bold; letter-spacing: 4px; text-shadow: 0 3px 0 #5D4037, 0 6px 15px rgba(0,0,0,0.7); margin-top: 10px; }
+        #splashSub { color: #a8c8e8; font-size: 18px; margin-top: 6px; letter-spacing: 1px; }
+        #splashTap { color: white; font-size: 20px; margin-top: 34px; opacity: 0.85; animation: pulse 1.4s ease-in-out infinite; }
+        @keyframes pulse { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+        /* ===== ЛАВКА ===== */
+        #shop {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: linear-gradient(160deg, rgba(30,42,60,0.95), rgba(15,22,34,0.97));
+            border: 3px solid #C8963E; border-radius: 18px;
+            padding: 24px 30px; width: 300px; text-align: center;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.7); z-index: 30; display: none;
+        }
+        #shopTitle { color: #C8963E; font-size: 26px; font-weight: bold; letter-spacing: 2px; text-shadow: 0 2px 6px rgba(0,0,0,0.8); margin-bottom: 6px; }
+        #shopResult { color: #FFE06B; font-size: 15px; min-height: 20px; margin-bottom: 8px; }
+        #shopStats { color: white; font-size: 20px; margin-bottom: 10px; }
+        #shopHint { color: #9fb3c8; font-size: 13px; margin-bottom: 14px; line-height: 1.4; }
+        #shop button {
+            display: block; width: 100%; margin: 8px 0; padding: 12px;
+            font-size: 17px; font-weight: bold; border-radius: 10px;
+            border: 2px solid transparent; cursor: pointer; transition: transform 0.1s, filter 0.2s;
+            font-family: 'Arial', sans-serif;
+        }
+        #shop button:active { transform: scale(0.96); }
+        #btnBuyLife { background: #2e7d32; color: white; border-color: #66bb6a; }
+        #btnBuyLife:disabled { background: #37474f; color: #78909c; border-color: #546e7a; cursor: not-allowed; }
+        #btnPlay { background: #C8963E; color: #1a2634; border-color: #FFE06B; font-size: 20px; }
+        #btnPlay:hover { filter: brightness(1.1); }
+
+        /* ===== КНОПКА ЯЗЫКА ===== */
+        #langBtn {
+            position: absolute; bottom: 15px; right: 15px; z-index: 60;
+            background: rgba(0,0,0,0.55); color: #FFE06B; border: 2px solid #C8963E;
+            border-radius: 20px; padding: 6px 16px; font-size: 16px; font-weight: bold;
+            cursor: pointer; font-family: 'Arial', sans-serif; transition: transform 0.1s;
+        }
+        #langBtn:active { transform: scale(0.92); }
+    </style>
+</head>
+<body>
+    <div id="ui">0</div>
+    <div id="blockInfo"></div>
+    <div id="coinInfo">🪙 0</div>
+    <div id="livesInfo">❤️ 0</div>
+    <div id="cycleInfo"></div>
+    <div id="blockBanner"></div>
+    <div id="message"></div>
+
+    <div id="splash">
+        <svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg">
+            <!-- скрещённые сабли -->
+            <g stroke="#C8963E" stroke-width="7" stroke-linecap="round">
+                <line x1="30" y1="140" x2="170" y2="60"/>
+                <line x1="170" y1="140" x2="30" y2="60"/>
+            </g>
+            <g stroke="#8a6420" stroke-width="3" stroke-linecap="round">
+                <line x1="30" y1="140" x2="52" y2="128"/>
+                <line x1="170" y1="140" x2="148" y2="128"/>
+            </g>
+            <!-- череп -->
+            <ellipse cx="100" cy="92" rx="30" ry="27" fill="#f5f0e6"/>
+            <rect x="86" y="108" width="28" height="14" rx="5" fill="#f5f0e6"/>
+            <!-- зубы -->
+            <g stroke="#16283c" stroke-width="2">
+                <line x1="92" y1="110" x2="92" y2="120"/>
+                <line x1="100" y1="110" x2="100" y2="121"/>
+                <line x1="108" y1="110" x2="108" y2="120"/>
+            </g>
+            <!-- глазницы -->
+            <circle cx="89" cy="88" r="6" fill="#16283c"/>
+            <circle cx="111" cy="88" r="6" fill="#16283c"/>
+            <!-- повязка на правый глаз -->
+            <path d="M102 80 L124 84 L122 94 L100 90 Z" fill="#5A2A1A"/>
+            <path d="M122 84 L134 78 L130 92 Z" fill="#5A2A1A"/>
+            <!-- треуголка -->
+            <path d="M28 62 Q100 6 172 62 L150 72 Q100 40 50 72 Z" fill="#16283c" stroke="#0b141f" stroke-width="3"/>
+            <path d="M28 62 Q100 6 172 62" fill="none" stroke="#C8963E" stroke-width="3"/>
+            <!-- бляха-якорь -->
+            <circle cx="58" cy="62" r="7" fill="#C8963E" stroke="#8a6420" stroke-width="2"/>
+            <path d="M58 58 L58 66 M54 64 Q58 69 62 64" stroke="#16283c" stroke-width="2" fill="none"/>
+        </svg>
+        <div id="splashTitle">BRIDGE BUCCANEER</div>
+        <div id="splashSub">An endless pirate crossing</div>
+        <div id="splashTap">TAP TO START</div>
+    </div>
+
+    <div id="shop">
+        <div id="shopTitle">⚓ SEA SHOP</div>
+        <div id="shopResult"></div>
+        <div id="shopStats">🪙 <span id="shopBank">0</span> &nbsp;·&nbsp; ❤️ <span id="shopLives">0</span></div>
+        <div id="shopHint"></div>
+        <button id="btnBuyLife"></button>
+        <button id="btnPlay"></button>
+    </div>
+
+    <button id="langBtn">RU</button>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const uiScore = document.getElementById('ui');
+        const uiBlock = document.getElementById('blockInfo');
+        const uiCoin = document.getElementById('coinInfo');
+        const uiLives = document.getElementById('livesInfo');
+        const uiCycle = document.getElementById('cycleInfo');
+        const uiBanner = document.getElementById('blockBanner');
+        const uiMessage = document.getElementById('message');
+        const shop = document.getElementById('shop');
+        const splash = document.getElementById('splash');
+        const shopBank = document.getElementById('shopBank');
+        const shopLives = document.getElementById('shopLives');
+        const shopResult = document.getElementById('shopResult');
+        const shopHint = document.getElementById('shopHint');
+        const shopTitle = document.getElementById('shopTitle');
+        const splashTitle = document.getElementById('splashTitle');
+        const splashSub = document.getElementById('splashSub');
+        const splashTap = document.getElementById('splashTap');
+        const btnBuyLife = document.getElementById('btnBuyLife');
+        const btnPlay = document.getElementById('btnPlay');
+        const langBtn = document.getElementById('langBtn');
+
+        const GAME_WIDTH = 400, GAME_HEIGHT = 600;
+        canvas.width = GAME_WIDTH; canvas.height = GAME_HEIGHT;
+
+        // ============ ЛОКАЛИЗАЦИЯ ============
+        let lang = 'en';
+        const LANG = {
+            en: {
+                gameTitle: 'BRIDGE BUCCANEER',
+                gameSub: 'An endless pirate crossing',
+                tapToStart: 'TAP TO START',
+                shopTitle: '⚓ SEA SHOP',
+                shopHint: 'Coins collected on voyages are stored here.<br>Buy a life to survive falling into the sea!',
+                buyLife: 'Buy a life — 🪙 ',
+                maxLives: 'Enough lives (max ',
+                play: '⛵ SET SAIL!',
+                voyageOver: '💀 Voyage over! Score: ',
+                toTreasury: ' | To the treasury: 🪙 ',
+                bank: ' (bank: ',
+                gameOver: 'Game over!',
+                score: 'Score', coinsWord: 'Coins', cycle: 'Cycle',
+                pressRestart: 'Tap to try again',
+                lifeSaved: '❤️ A life saved you! Remaining: ',
+                hintStart: 'Tap to start', hintHold: 'Hold to build the bridge',
+                langBtn: 'RU',
+                ranks: ['Cabin Boy', 'Sailor', 'Boatswain', 'Navigator', 'First Mate',
+                        'Captain', 'Admiral', 'Sea Legend', 'Lord of Tides', 'Master of the Abyss'],
+                blockNames: {
+                    WARMUP: ['Quiet Harbor', 'Morning Breeze', 'First Step', 'Calm Waters',
+                             'Light Wind', 'Coastal Rocks', 'Dawn at Sea', 'Dead Calm'],
+                    CALIBRATION: ['Sharp Eye', 'Swell and Spray', 'Aimed Volley', 'Current and Wind',
+                             "Captain's Compass", 'Sextant', 'Lead and Depth', 'Guiding Star'],
+                    REWARD: ['Treasure Chest', 'Treasure Island', 'Golden Vein', 'Pirate Feast',
+                             'Crate of Doubloons', 'Silver Tide', 'Prize of the Day', 'Hidden Cove'],
+                    DIFFICULTY: ['Storm Swell', 'Maw of the Abyss', 'Skeletos Reef', 'Thunder and Breakers',
+                             "Kraken's Sea", 'Cursed Strait', 'Wave After Wave', 'Toothed Abyss',
+                             'Admiral of Chaos', 'The Last Stand', 'Eye of the Cyclone', 'Skeletos Fairway'],
+                    REST: ['Harbor of Silence', 'Warm Pier', 'Moonlit Bay', 'Hammock Over Water',
+                           'Quiet Inlet', 'Campfire Rest', 'Still Night Stars', "Sailor's Sweet Dream"],
+                    BONUS: ['Golden Mile', 'Crown of the Tide', 'Shining Archipelago', 'Medallion of Wind',
+                            'Amber Shore', 'Stardust', 'Casket of Luck', 'Gleam of the Deep']
+                }
+            },
+            ru: {
+                gameTitle: 'ПИРАТСКИЙ МОСТ',
+                gameSub: 'Бесконечный пиратский переход',
+                tapToStart: 'НАЖМИ, ЧТОБЫ НАЧАТЬ',
+                shopTitle: '⚓ МОРСКАЯ ЛАВКА',
+                shopHint: 'Монеты, собранные в походах, хранятся здесь.<br>Купи жизнь, чтобы пережить падение в море!',
+                buyLife: 'Купить жизнь — 🪙 ',
+                maxLives: 'Жизней достаточно (макс ',
+                play: '⛵ В ПОХОД!',
+                voyageOver: '💀 Поход окончен! Счёт: ',
+                toTreasury: ' | В казну ушло: 🪙 ',
+                bank: ' (банк: ',
+                gameOver: 'Игра окончена!',
+                score: 'Счёт', coinsWord: 'Монеты', cycle: 'Цикл',
+                pressRestart: 'Нажмите, чтобы начать заново',
+                lifeSaved: '❤️ Жизнь спасла тебя! Осталось: ',
+                hintStart: 'Нажмите, чтобы начать', hintHold: 'Зажмите, чтобы построить мост',
+                langBtn: 'EN',
+                ranks: ['Юнга', 'Матрос', 'Боцман', 'Штурман', 'Старпом',
+                        'Капитан', 'Адмирал', 'Легенда морей', 'Повелитель приливов', 'Владыка глубин'],
+                blockNames: {
+                    WARMUP: ['Тихая гавань', 'Утренний бриз', 'Первый шаг', 'Спокойная вода',
+                             'Лёгкий ветер', 'Прибрежные скалы', 'Рассвет над морем', 'Полный штиль'],
+                    CALIBRATION: ['Меткий глаз', 'Навес и прибой', 'Прицельный залп', 'Течение и ветер',
+                             'Компас капитана', 'Секстант', 'Лот и глубина', 'Путеводная звезда'],
+                    REWARD: ['Клад сундука', 'Остров сокровищ', 'Золотая жила', 'Пиратский пир',
+                             'Ящик дукатов', 'Серебряный прилив', 'Добыча дня', 'Тайник у берега'],
+                    DIFFICULTY: ['Штормовой вал', 'Глотка бездны', 'Рифы скелетов', 'Гроза и грабли',
+                             'Море Кракена', 'Проклятый пролив', 'Вал за валом', 'Бездна зубастая',
+                             'Адмирал хаоса', 'Последний рубеж', 'Пасть циклона', 'Скелетный фарватер'],
+                    REST: ['Гавань тишины', 'Тёплый причал', 'Лунная бухта', 'Гамак над водой',
+                           'Тихий залив', 'Привал у костра', 'Штиль и звёзды', 'Сладкий сон моряка'],
+                    BONUS: ['Золотая миля', 'Корона прилива', 'Сияющий архипелаг', 'Медальон ветра',
+                            'Янтарный берег', 'Звёздная пыль', 'Ларец удачи', 'Блеск глубин']
+                }
+            }
+        };
+        function t(key) { return LANG[lang][key]; }
+
+        // ============ СОХРАНЕНИЕ ============
+        const SAVE_KEY = 'bridgeCrosserSave_v1';
+        const LIFE_PRICE = 15, MAX_LIVES = 3;
+        let bankCoins = 0, lives = 0;
+
+        function loadSave() {
+            try {
+                const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+                if (s) { bankCoins = s.bank | 0; lives = s.lives | 0; lang = (s.lang === 'ru') ? 'ru' : 'en'; }
+            } catch (e) {}
+        }
+        function persist() {
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify({ bank: bankCoins, lives: lives, lang: lang })); } catch (e) {}
+        }
+
+        // ============ БЛОКИ (ПЕРИОДИЗАЦИЯ) ============
+        const BLOCKS = {
+            WARMUP:    { emoji: '🔥', color: '#4CAF50', skyTop: '#7ec8e3', skyBot: '#b8e0f0',
+                         gap: [30, 60],  width: [130, 180], growSpeed: 6, platforms: 5, coins: 0 },
+            CALIBRATION:{ emoji: '🎯', color: '#2196F3', skyTop: '#4facfe', skyBot: '#00f2fe',
+                         gap: [50, 90],  width: [100, 150], growSpeed: 8, platforms: 5, coins: 1 },
+            REWARD:    { emoji: '🎁', color: '#FFC107', skyTop: '#f6d365', skyBot: '#fda085',
+                         gap: [30, 55],  width: [140, 190], growSpeed: 7, platforms: 3, coins: 3 },
+            DIFFICULTY:{ emoji: '⚔️', color: '#F44336', skyTop: '#3a4b6e', skyBot: '#7a5c8d',
+                         gap: [75, 140], width: [60, 100],  growSpeed: 10, platforms: 5, coins: 1 },
+            REST:      { emoji: '🌙', color: '#9C27B0', skyTop: '#a1c4fd', skyBot: '#c2e9fb',
+                         gap: [25, 45],  width: [150, 200], growSpeed: 6, platforms: 3, coins: 0 },
+            BONUS:     { emoji: '💎', color: '#FF9800', skyTop: '#fbc2eb', skyBot: '#a6c1ee',
+                         gap: [45, 85],  width: [110, 160], growSpeed: 9, platforms: 3, coins: 5, golden: true }
+        };
+        const BLOCK_SEQUENCE = ['WARMUP', 'CALIBRATION', 'REWARD', 'DIFFICULTY', 'REST', 'DIFFICULTY', 'BONUS'];
+        const blockUseCount = { WARMUP: 0, CALIBRATION: 0, REWARD: 0, DIFFICULTY: 0, REST: 0, BONUS: 0 };
+
+        function blockDisplayName(type) {
+            const arr = LANG[lang].blockNames[type];
+            const n = blockUseCount[type];
+            let name = arr[n % arr.length];
+            if (n >= arr.length) name += ' · ' + (Math.floor(n / arr.length) + 1);
+            return name;
+        }
+        function rankName() { return LANG[lang].ranks[Math.min(cycle - 1, LANG[lang].ranks.length - 1)]; }
+
+        // ============ СОСТОЯНИЕ ============
+        let score = 0, runCoins = 0;
+        let gameState = 'START';
+        let hero = { x: 0, y: 0, width: 32, height: 48, speed: 4 };
+        let platforms = [], coinsArr = [];
+        let bridge = { length: 0, angle: -90, pivotX: 0, pivotY: 0, speedGrow: 6, speedFall: 5 };
+        let cameraX = 0, targetCameraX = 0, currentPlatformIndex = 0;
+        let clouds = []; const CLOUD_COUNT = 12;
+        const GROUND_Y = GAME_HEIGHT - 150, ISLAND_HEIGHT = 80;
+        let animTime = 0;
+        let blockIndex = 0, platformsLeftInBlock = 0, cycle = 1, difficulty = 1.0;
+
+        function currentBlock() { return BLOCKS[BLOCK_SEQUENCE[blockIndex]]; }
+
+        function advanceBlock() {
+            blockIndex++;
+            if (blockIndex >= BLOCK_SEQUENCE.length) {
+                blockIndex = 0; cycle++; difficulty += 0.15;
+            }
+            startBlock();
+        }
+
+        function startBlock() {
+            const type = BLOCK_SEQUENCE[blockIndex];
+            const b = BLOCKS[type];
+            platformsLeftInBlock = b.platforms;
+            bridge.speedGrow = b.growSpeed;
+            blockUseCount[type]++;
+            showBanner(`${b.emoji} ${blockDisplayName(type)}`, b.color);
+            updateBlockUI();
+        }
+
+        function showBanner(text, color) {
+            uiBanner.textContent = text;
+            uiBanner.style.background = color;
+            uiBanner.classList.add('show');
+            clearTimeout(showBanner._t);
+            showBanner._t = setTimeout(() => uiBanner.classList.remove('show'), 1300);
+        }
+
+        function updateBlockUI() {
+            const type = BLOCK_SEQUENCE[blockIndex];
+            const b = BLOCKS[type];
+            uiBlock.textContent = `${b.emoji} ${blockDisplayName(type)} (${b.platforms - platformsLeftInBlock}/${b.platforms})`;
+            uiBlock.style.borderColor = b.color;
+            uiCycle.textContent = `${rankName()} · ${t('cycle')} ${cycle} | ×${difficulty.toFixed(2)}`;
+        }
+        function updateLivesUI() { uiLives.textContent = '❤️ ' + lives; }
+
+        // ============ ГЕНЕРАЦИЯ ============
+        function spawnNewPlatform() {
+            const b = currentBlock();
+            let gap = (b.gap[0] + Math.random() * (b.gap[1] - b.gap[0])) * (1 + (difficulty - 1) * 0.5);
+            let width = (b.width[0] + Math.random() * (b.width[1] - b.width[0])) / (1 + (difficulty - 1) * 0.3);
+            width = Math.max(50, width);
+            gap = Math.min(gap, 180);
+
+            let lastPlat = platforms[platforms.length - 1];
+            let targetX = lastPlat.targetX + lastPlat.width + gap;
+            let spawnOffset = 200 + Math.random() * 300;
+
+            platforms.push({ targetX, currentX: targetX + spawnOffset, width, isFloating: true,
+                             block: BLOCK_SEQUENCE[blockIndex], golden: b.golden || false });
+
+            if (b.coins > 0 && Math.random() < 0.7) {
+                coinsArr.push({ x: targetX + width / 2, y: GROUND_Y - 60, collected: false, spin: Math.random() * Math.PI * 2 });
+            }
+        }
+
+        function init() {
+            score = 0; runCoins = 0;
+            uiScore.innerText = score; uiCoin.textContent = '🪙 ' + runCoins;
+            platforms = []; coinsArr = [];
+            currentPlatformIndex = 0;
+            cameraX = 0; targetCameraX = 0;
+            bridge.length = 0; bridge.angle = -90;
+            gameState = 'IDLE';
+            uiMessage.style.display = 'none';
+            animTime = 0;
+            blockIndex = 0; cycle = 1; difficulty = 1.0;
+            for (const k in blockUseCount) blockUseCount[k] = 0;
+            startBlock();
+
+            platforms.push({ targetX: 50, currentX: 50, width: 150, isFloating: false, block: 'WARMUP', golden: false });
+            spawnNewPlatform();
+            resetHeroPosition();
+            initClouds();
+            updateLivesUI();
+        }
+
+        function resetHeroPosition() {
+            let cp = platforms[currentPlatformIndex];
+            hero.x = cp.targetX + 40;
+            hero.y = GROUND_Y - hero.height;
+            targetCameraX = hero.x - GAME_WIDTH * 0.3;
+            if (targetCameraX < 0) targetCameraX = 0;
+            cameraX = targetCameraX;
+        }
+
+        function initClouds() {
+            clouds = [];
+            for (let i = 0; i < CLOUD_COUNT; i++) {
+                clouds.push({
+                    x: Math.random() * (GAME_WIDTH * 3),
+                    y: 30 + Math.random() * 150,
+                    w: 60 + Math.random() * 80, h: 30 + Math.random() * 20,
+                    parallaxSpeed: 0.2 + Math.random() * 0.4
+                });
+            }
+        }
+
+        // ============ UI: SPLASH / ЛАВКА / ЯЗЫК ============
+        function refreshShop() {
+            shopBank.textContent = bankCoins;
+            shopLives.textContent = lives;
+            btnBuyLife.disabled = (bankCoins < LIFE_PRICE || lives >= MAX_LIVES);
+            btnBuyLife.textContent = lives >= MAX_LIVES
+                ? t('maxLives') + MAX_LIVES + ')'
+                : t('buyLife') + LIFE_PRICE;
+        }
+        function showShop(withResult) {
+            shopResult.innerHTML = withResult
+                ? `${t('voyageOver')}${score}${t('toTreasury')}${runCoins}${t('bank')}${bankCoins})`
+                : '';
+            refreshShop();
+            shop.style.display = 'block';
+        }
+        function hideShop() { shop.style.display = 'none'; }
+
+        splash.addEventListener('click', () => {
+            splash.style.display = 'none';
+            showShop(false);
+        });
+        btnBuyLife.addEventListener('click', () => {
+            if (bankCoins >= LIFE_PRICE && lives < MAX_LIVES) {
+                bankCoins -= LIFE_PRICE; lives++;
+                persist(); refreshShop(); updateLivesUI();
+                showBanner('❤️', '#E91E63');
+            }
+        });
+        btnPlay.addEventListener('click', () => { hideShop(); init(); });
+
+        function updateAllTexts() {
+            document.documentElement.lang = lang;
+            document.title = t('gameTitle');
+            splashTitle.textContent = t('gameTitle');
+            splashSub.textContent = t('gameSub');
+            splashTap.textContent = t('tapToStart');
+            shopTitle.textContent = t('shopTitle');
+            shopHint.innerHTML = t('shopHint');
+            btnPlay.textContent = t('play');
+            langBtn.textContent = t('langBtn');
+            if (shop.style.display === 'block') refreshShop();
+            if (gameState !== 'START') { updateBlockUI(); }
+            if (gameState === 'GAMEOVER') {
+                uiMessage.innerHTML = `${t('gameOver')}<br>${t('score')}: ${score} | ${t('coinsWord')}: ${runCoins}<br>${t('cycle')} ${cycle} | ×${difficulty.toFixed(2)}<br><small>${t('pressRestart')}</small>`;
+            }
+        }
+        langBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            lang = (lang === 'en') ? 'ru' : 'en';
+            persist();
+            updateAllTexts();
+        });
+
+        // ============ ВВОД (только игра) ============
+        function handleInputStart(e) {
+            e.preventDefault();
+            if (gameState === 'IDLE') {
+                gameState = 'GROWING';
+                let cp = platforms[currentPlatformIndex];
+                bridge.pivotX = cp.targetX + cp.width;
+                bridge.pivotY = GROUND_Y;
+            }
+        }
+        function handleInputEnd(e) {
+            e.preventDefault();
+            if (gameState === 'GROWING') gameState = 'FALLING';
+        }
+        canvas.addEventListener('mousedown', handleInputStart);
+        canvas.addEventListener('mouseup', handleInputEnd);
+        canvas.addEventListener('touchstart', handleInputStart);
+        canvas.addEventListener('touchend', handleInputEnd);
+
+        // ============ ОБНОВЛЕНИЕ ============
+        function update() {
+            animTime += 0.08;
+
+            for (let p of platforms) {
+                if (p.isFloating) {
+                    p.currentX += (p.targetX - p.currentX) * 0.06;
+                    if (Math.abs(p.targetX - p.currentX) < 0.5) { p.currentX = p.targetX; p.isFloating = false; }
+                }
+            }
+
+            targetCameraX = (hero.x - GAME_WIDTH * 0.3) + 87;
+            if (targetCameraX < 0) targetCameraX = 0;
+            cameraX += (targetCameraX - cameraX) * 0.1;
+
+            for (let c of clouds) {
+                let sx = c.x - (cameraX * c.parallaxSpeed);
+                if (sx < -200) {
+                    c.x = cameraX + GAME_WIDTH + 100 + Math.random() * 400;
+                    c.y = 30 + Math.random() * 150;
+                    c.parallaxSpeed = 0.2 + Math.random() * 0.4;
+                }
+            }
+
+            if (gameState === 'GROWING') {
+                bridge.length += bridge.speedGrow;
+            } else if (gameState === 'FALLING') {
+                bridge.angle += bridge.speedFall;
+                if (bridge.angle >= 0) { bridge.angle = 0; gameState = 'WALKING'; }
+            } else if (gameState === 'WALKING') {
+                hero.x += hero.speed;
+                let tp = platforms[currentPlatformIndex + 1];
+                if (hero.x >= bridge.pivotX + bridge.length) {
+                    if (hero.x >= tp.currentX && hero.x <= tp.currentX + tp.width) {
+                        score++;
+                        uiScore.innerText = score;
+                        currentPlatformIndex++;
+                        platformsLeftInBlock--;
+                        updateBlockUI();
+                        if (platformsLeftInBlock <= 0) advanceBlock();
+                        spawnNewPlatform();
+                        if (platforms.length > 8) { platforms.shift(); currentPlatformIndex--; }
+                        bridge.length = 0; bridge.angle = -90;
+                        gameState = 'IDLE';
+                    } else {
+                        gameState = 'FALLING_HERO';
+                    }
+                }
+                for (let c of coinsArr) {
+                    if (!c.collected && Math.abs(hero.x + 16 - c.x) < 25 && Math.abs(hero.y + 24 - c.y) < 40) {
+                        c.collected = true; runCoins++;
+                        uiCoin.textContent = '🪙 ' + runCoins;
+                    }
+                }
+            } else if (gameState === 'FALLING_HERO') {
+                hero.y += 10;
+                if (hero.y > GAME_HEIGHT + 100) {
+                    if (lives > 0) {
+                        lives--; persist(); updateLivesUI();
+                        resetHeroPosition();
+                        bridge.length = 0; bridge.angle = -90;
+                        gameState = 'IDLE';
+                        showBanner(t('lifeSaved') + lives, '#E91E63');
+                    } else {
+                        bankCoins += runCoins; persist();
+                        gameState = 'GAMEOVER';
+                        showShop(true);
+                    }
+                }
+            }
+        }
+
+        // ============ ОТРИСОВКА ============
+        function draw() {
+            ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+            const b = currentBlock();
+
+            let skyGrad = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+            skyGrad.addColorStop(0, b.skyTop); skyGrad.addColorStop(1, b.skyBot);
+            ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            for (let c of clouds) {
+                let dx = c.x - (cameraX * c.parallaxSpeed);
+                if (dx > -200 && dx < GAME_WIDTH + 200) {
+                    ctx.beginPath();
+                    ctx.arc(dx, c.y, c.w * 0.3, 0, Math.PI * 2);
+                    ctx.arc(dx + c.w * 0.25, c.y - c.w * 0.2, c.w * 0.4, 0, Math.PI * 2);
+                    ctx.arc(dx + c.w * 0.5, c.y, c.w * 0.35, 0, Math.PI * 2);
+                    ctx.arc(dx + c.w * 0.25, c.y + c.h * 0.2, c.w * 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            ctx.fillStyle = 'rgba(255,255,255,0.25)';
+            ctx.beginPath(); ctx.moveTo(0, GAME_HEIGHT);
+            let mStep = 20;
+            let mStart = Math.floor(cameraX / mStep) * mStep - mStep;
+            for (let worldX = mStart; worldX <= mStart + GAME_WIDTH + mStep * 2; worldX += mStep) {
+                let screenX = worldX - cameraX;
+                let mountainHeight = Math.sin(worldX * 0.005) * 50 + Math.cos(worldX * 0.01) * 30;
+                ctx.lineTo(screenX, GROUND_Y - 30 - mountainHeight);
+            }
+            ctx.lineTo(GAME_WIDTH, GAME_HEIGHT); ctx.closePath(); ctx.fill();
+
+            let seaGrad = ctx.createLinearGradient(0, GROUND_Y + 20, 0, GAME_HEIGHT);
+            seaGrad.addColorStop(0, '#00c6fb'); seaGrad.addColorStop(1, '#005bea');
+            ctx.fillStyle = seaGrad; ctx.fillRect(0, GROUND_Y + 20, GAME_WIDTH, GAME_HEIGHT - (GROUND_Y + 20));
+            ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2; ctx.beginPath();
+            let step = 10;
+            let startWorldX = Math.floor(cameraX / step) * step - step;
+            let isFirst = true;
+            for (let worldX = startWorldX; worldX <= startWorldX + GAME_WIDTH + step * 2; worldX += step) {
+                let screenX = worldX - cameraX;
+                let waveY = GROUND_Y + 30 + Math.sin((worldX * 0.03) + (animTime * 3)) * 5;
+                if (isFirst) { ctx.moveTo(screenX, waveY); isFirst = false; }
+                else ctx.lineTo(screenX, waveY);
+            }
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(-Math.floor(cameraX), 0);
+
+            for (let p of platforms) {
+                if (p.currentX + p.width > cameraX - 100 && p.currentX < cameraX + GAME_WIDTH + 100) {
+                    drawIsland(ctx, p.currentX, GROUND_Y, p.width, p.golden, p.block);
+                }
+            }
+
+            for (let c of coinsArr) {
+                if (c.collected) continue;
+                if (c.x < cameraX - 50 || c.x > cameraX + GAME_WIDTH + 50) continue;
+                c.spin += 0.08;
+                let sw = Math.abs(Math.cos(c.spin)) * 14 + 4;
+                ctx.fillStyle = '#FFD700';
+                ctx.beginPath(); ctx.ellipse(c.x, c.y + Math.sin(animTime * 2 + c.spin) * 4, sw, 14, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#B8860B'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.fillStyle = '#B8860B';
+                ctx.font = 'bold 14px Arial'; ctx.textAlign = 'center';
+                ctx.fillText('$', c.x, c.y + Math.sin(animTime * 2 + c.spin) * 4 + 5);
+            }
+
+            if (gameState === 'GROWING' || gameState === 'FALLING' || gameState === 'WALKING') {
+                ctx.save();
+                ctx.translate(bridge.pivotX, bridge.pivotY);
+                ctx.rotate(bridge.angle * Math.PI / 180);
+                ctx.fillStyle = '#8D6E63'; ctx.fillRect(0, -10, bridge.length, 20);
+                ctx.strokeStyle = '#5D4037'; ctx.lineWidth = 2; ctx.strokeRect(0, -10, bridge.length, 20);
+                ctx.beginPath();
+                for (let i = 15; i < bridge.length; i += 20) { ctx.moveTo(i, -10); ctx.lineTo(i, 10); }
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // ⚠ Пират НЕ рисуется на экране лавки (START)
+            if (gameState !== 'START') {
+                drawPirate(hero.x, hero.y, gameState, animTime);
+            }
+
+            ctx.restore();
+        }
+
+        function drawIsland(ctx, x, y, width, golden, block) {
+            let grass = '#4CAF50', earth = '#795548', earthDark = '#5D4037', bush = '#81C784';
+            if (golden) { grass = '#FFD54F'; earth = '#A1887F'; earthDark = '#795548'; bush = '#FFE082'; }
+            else if (block === 'DIFFICULTY') { grass = '#607D8B'; earth = '#455A64'; earthDark = '#37474F'; bush = '#78909C'; }
+            else if (block === 'REST') { grass = '#81C784'; earth = '#8D6E63'; earthDark = '#6D4C41'; bush = '#A5D6A7'; }
+
+            ctx.fillStyle = grass;
+            ctx.beginPath();
+            ctx.moveTo(x, y); ctx.lineTo(x + width, y);
+            ctx.lineTo(x + width - 10, y + 15); ctx.lineTo(x + 10, y + 15);
+            ctx.closePath(); ctx.fill();
+
+            ctx.fillStyle = earth;
+            ctx.beginPath();
+            ctx.moveTo(x + 10, y + 15); ctx.lineTo(x + width - 10, y + 15);
+            ctx.quadraticCurveTo(x + width, y + ISLAND_HEIGHT / 2, x + width - 15, y + ISLAND_HEIGHT - 10);
+            ctx.quadraticCurveTo(x + width / 2, y + ISLAND_HEIGHT + 15, x + 15, y + ISLAND_HEIGHT - 10);
+            ctx.quadraticCurveTo(x, y + ISLAND_HEIGHT / 2, x + 10, y + 15);
+            ctx.closePath(); ctx.fill();
+
+            ctx.fillStyle = earthDark;
+            ctx.beginPath();
+            ctx.moveTo(x + width / 2 - 15, y + ISLAND_HEIGHT - 10);
+            ctx.quadraticCurveTo(x + width / 2, y + ISLAND_HEIGHT + 10, x + width / 2 + 15, y + ISLAND_HEIGHT - 10);
+            ctx.fill();
+
+            ctx.fillStyle = bush;
+            for (let i = 15; i < width - 15; i += 25) {
+                ctx.beginPath();
+                ctx.moveTo(x + i, y);
+                ctx.quadraticCurveTo(x + i + 6, y - 10, x + i + 12, y);
+                ctx.fill();
+            }
+        }
+
+        function drawPirate(x, y, state, time) {
+            ctx.save(); ctx.translate(x, y);
+            let bobY = 0, legOffsetL = 0, legOffsetR = 0, armOffset = 0, bodyTilt = 0;
+            if (state === 'IDLE' || state === 'GROWING' || state === 'FALLING') {
+                bobY = Math.sin(time * 2) * 1.5; armOffset = Math.sin(time * 3) * 1;
+            } else if (state === 'WALKING') {
+                bobY = Math.abs(Math.sin(time * 4)) * 2;
+                legOffsetL = Math.sin(time * 4) * 5;
+                legOffsetR = Math.sin(time * 4 + Math.PI) * 3;
+                bodyTilt = Math.sin(time * 4) * 0.05;
+            } else if (state === 'FALLING_HERO') {
+                ctx.translate(16, 24); ctx.rotate(Math.min((time % 10) * 0.4, 1.5)); ctx.translate(-16, -24);
+            }
+            ctx.translate(0, bobY); ctx.rotate(bodyTilt);
+            const SKIN='#B5654A',SKIN_SHADOW='#7A3F2E',CLOTHES='#3D4A6B',LIGHT='#D8C9A8',METAL='#C8963E',LEATHER='#4A3220',BLACK='#000000',OCHRE='#6B5010',BURGUNDY='#5A2A1A';
+            ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';
+            ctx.fillStyle=OCHRE;ctx.fillRect(6,28+legOffsetL,9,14);
+            ctx.fillStyle=LIGHT;ctx.fillRect(7,32+legOffsetL,5,5);ctx.strokeRect(7,32+legOffsetL,5,5);
+            ctx.fillStyle=BLACK;ctx.fillRect(5,40+legOffsetL,11,8);
+            ctx.fillStyle=CLOTHES;ctx.fillRect(5,40+legOffsetL,11,3);ctx.strokeRect(5,40+legOffsetL,11,8);
+            ctx.fillStyle=OCHRE;ctx.fillRect(17,28+legOffsetR,9,14);
+            ctx.fillStyle=BLACK;ctx.fillRect(16,40+legOffsetR,11,8);
+            ctx.fillStyle=CLOTHES;ctx.fillRect(16,40+legOffsetR,11,3);ctx.strokeRect(16,40+legOffsetR,11,8);
+            ctx.fillStyle=CLOTHES;ctx.beginPath();ctx.moveTo(4,16);ctx.lineTo(28,16);ctx.lineTo(30,32);ctx.lineTo(2,32);ctx.closePath();ctx.fill();ctx.stroke();
+            ctx.fillStyle=LIGHT;ctx.beginPath();ctx.moveTo(12,16);ctx.lineTo(20,16);ctx.lineTo(18,28);ctx.lineTo(14,28);ctx.closePath();ctx.fill();
+            ctx.strokeStyle=LEATHER;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(16,16);ctx.lineTo(12,22);ctx.stroke();
+            ctx.beginPath();ctx.arc(12,23,2,0,Math.PI*2);ctx.fill();ctx.lineWidth=2;
+            ctx.fillStyle=LEATHER;ctx.fillRect(4,28,24,5);ctx.strokeRect(4,28,24,5);
+            ctx.fillStyle=METAL;ctx.beginPath();ctx.moveTo(16,28);ctx.lineTo(20,30.5);ctx.lineTo(16,33);ctx.lineTo(12,30.5);ctx.closePath();ctx.fill();ctx.stroke();
+            ctx.fillStyle=METAL;ctx.fillRect(2,29,4,2);ctx.strokeRect(2,29,4,2);
+            ctx.fillStyle=CLOTHES;ctx.fillRect(26,18,6,12);ctx.strokeRect(26,18,6,12);
+            ctx.fillStyle=SKIN;ctx.fillRect(27,28,4,4);
+            ctx.fillStyle=CLOTHES;ctx.fillRect(0,18,6,6);ctx.strokeRect(0,18,6,6);
+            ctx.fillStyle=SKIN;ctx.fillRect(0,24,6,10);
+            ctx.fillStyle=SKIN;ctx.fillRect(2,30+armOffset,5,4);ctx.strokeRect(2,30+armOffset,5,4);
+            ctx.fillStyle=SKIN_SHADOW;ctx.fillRect(12,12,8,6);
+            ctx.fillStyle=SKIN;ctx.beginPath();ctx.ellipse(16,10,10,11,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+            ctx.fillStyle=SKIN_SHADOW;ctx.beginPath();ctx.moveTo(8,14);ctx.quadraticCurveTo(16,26,24,14);ctx.fill();ctx.stroke();
+            ctx.strokeStyle=BLACK;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(10,13);ctx.quadraticCurveTo(13,11,16,13);ctx.quadraticCurveTo(19,11,22,13);ctx.stroke();ctx.lineWidth=2;
+            ctx.strokeStyle=SKIN_SHADOW;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(9,7);ctx.lineTo(13,8);ctx.stroke();ctx.lineWidth=2;
+            ctx.fillStyle=BURGUNDY;ctx.beginPath();ctx.ellipse(20,9,5,4.5,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+            ctx.strokeStyle=BURGUNDY;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(20,5);ctx.lineTo(24,7);ctx.stroke();ctx.lineWidth=2;
+            if(Math.sin(time*0.8)>-0.9){ctx.fillStyle=BLACK;ctx.fillRect(11,8,3,3);}
+            else{ctx.strokeStyle=BLACK;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(11,9);ctx.lineTo(14,9);ctx.stroke();ctx.lineWidth=2;}
+            ctx.strokeStyle=BLACK;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(12,17);ctx.lineTo(16,18);ctx.lineTo(20,17);ctx.stroke();ctx.lineWidth=2;
+            ctx.fillStyle=METAL;ctx.beginPath();ctx.arc(25,12,1.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+            ctx.fillStyle=BLACK;ctx.beginPath();ctx.moveTo(4,6);ctx.lineTo(16,-2);ctx.lineTo(28,6);ctx.lineTo(24,10);ctx.lineTo(16,8);ctx.lineTo(8,10);ctx.closePath();ctx.fill();ctx.stroke();
+            ctx.fillStyle=METAL;ctx.beginPath();ctx.arc(9,8,2,0,Math.PI*2);ctx.fill();ctx.stroke();
+            ctx.restore();
+        }
+
+        function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
+
+        // ============ СТАРТ ============
+        loadSave();
+        updateLivesUI();
+        updateAllTexts();
+        gameState = 'START';
+        // splash показан по умолчанию, shop скрыт
+        gameLoop();
+    </script>
+</body>
+</html>
